@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -15,137 +16,182 @@ namespace praktikum3
             Application.Run(BuatForm());
         }
 
+        private const int Ukuran = 400;
+
         internal static Form BuatForm()
         {
             Form form = new Form
             {
                 Text = "Praktikum 3 - Windowing & Clipping",
-                ClientSize = new Size(900, 620),
+                ClientSize = new Size(900, 640),
                 StartPosition = FormStartPosition.CenterScreen,
-                Font = new Font("Segoe UI", 10)
+                Font = new Font("Segoe UI", 9)
             };
 
-            // Window (dunia nyata) dan viewport (alat).
-            double xwmin = 0, ywmin = 0, xwmax = 100, ywmax = 100;
-            double xvmin = 50, yvmin = 50, xvmax = 350, yvmax = 350;
+            // Window = koordinat dunia (0..100), viewport = layar kanvas viewport.
+            double xwmin = 10, ywmin = 10, xwmax = 90, ywmax = 90;
+            double xvmin = 20, yvmin = 20, xvmax = 380, yvmax = 380;
 
-            // Ujung segmen pada koordinat window.
-            Titik p0 = new Titik(10, 50);
-            Titik p1 = new Titik(90, 80);
+            // Dua ujung segmen yang digambar di kanvas window.
+            Titik p0 = new Titik(20, 70);
+            Titik p1 = new Titik(80, 30);
+            bool sudahMulai = false;
 
-            PictureBox kanvas = new PictureBox
+            Label(form, "Window", 14, 10, true);
+            PictureBox kanvasWindow = Kanvas(form, 14, 34);
+            Label(form, "Viewport", 470, 10, true);
+            PictureBox kanvasViewport = Kanvas(form, 470, 34);
+
+            Button gambarWindow = new Button { Text = "Gambar Garis", Location = new Point(14, 446), Size = new Size(130, 30) };
+            Button clip = new Button { Text = "Clip", Location = new Point(152, 446), Size = new Size(70, 30) };
+            Button clearWindow = new Button { Text = "Clear Window", Location = new Point(230, 446), Size = new Size(120, 30) };
+            Button gambarViewport = new Button { Text = "Gambar Viewport", Location = new Point(470, 446), Size = new Size(130, 30) };
+            Button clearViewport = new Button { Text = "Clear Viewport", Location = new Point(608, 446), Size = new Size(120, 30) };
+            Label status = Label(form, "Klik kiri: titik awal, klik kanan: titik akhir.", 14, 486);
+
+            form.Controls.Add(gambarWindow);
+            form.Controls.Add(clip);
+            form.Controls.Add(clearWindow);
+            form.Controls.Add(gambarViewport);
+            form.Controls.Add(clearViewport);
+
+            // Segmen hasil clipping (null bila belum di-clip).
+            Potongan? hasil = null;
+
+            void GambarWindow()
             {
-                Location = new Point(12, 12), Size = new Size(760, 560),
-                BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle
+                Bitmap bmp = new Bitmap(kanvasWindow.Width, kanvasWindow.Height);
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.White);
+                    Kisi(g, kanvasWindow.Width, kanvasWindow.Height);
+                    Titik a = Petakan(p0, xwmin, ywmin, xwmax, ywmax, 0, 0, Ukuran, Ukuran);
+                    Titik b = Petakan(p1, xwmin, ywmin, xwmax, ywmax, 0, 0, Ukuran, Ukuran);
+                    using (Pen pena = new Pen(Color.Blue, 2))
+                        g.DrawLine(pena, (float)a.X, (float)a.Y, (float)b.X, (float)b.Y);
+                    using (Font f = new Font("Segoe UI", 9))
+                    using (Brush t = new SolidBrush(Color.DarkBlue))
+                    {
+                        g.DrawString("(" + p0.X + ", " + p0.Y + ")", f, t, (float)a.X + 4, (float)a.Y + 4);
+                        g.DrawString("(" + p1.X + ", " + p1.Y + ")", f, t, (float)b.X + 4, (float)b.Y + 4);
+                    }
+                }
+                Pasang(kanvasWindow, bmp);
+            }
+
+            void GambarViewport()
+            {
+                Bitmap bmp = new Bitmap(kanvasViewport.Width, kanvasViewport.Height);
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.White);
+                    Kisi(g, kanvasViewport.Width, kanvasViewport.Height);
+                    // Bingkai window pada viewport.
+                    using (Pen tepi = new Pen(Color.Gray, 1))
+                        g.DrawRectangle(tepi, (float)xvmin, (float)yvmin,
+                            (float)(xvmax - xvmin), (float)(yvmax - yvmin));
+                    if (hasil == null || hasil.Value.Hasil == Hasil.Ditolak) { Pasang(kanvasViewport, bmp); return; }
+
+                    Titik a = Petakan(hasil.Value.A, xwmin, ywmin, xwmax, ywmax, xvmin, yvmin, xvmax, yvmax);
+                    Titik b = Petakan(hasil.Value.B, xwmin, ywmin, xwmax, ywmax, xvmin, yvmin, xvmax, yvmax);
+                    using (Pen pena = new Pen(Color.Red, 2))
+                        g.DrawLine(pena, (float)a.X, (float)a.Y, (float)b.X, (float)b.Y);
+                }
+                Pasang(kanvasViewport, bmp);
+            }
+
+            gambarWindow.Click += (s, e) => { GambarWindow(); status.Text = "Garis digambar pada window. Klik Clip untuk memotong."; };
+            clearWindow.Click += (s, e) =>
+            {
+                Bitmap bmp = new Bitmap(kanvasWindow.Width, kanvasWindow.Height);
+                using (Graphics g = Graphics.FromImage(bmp)) { g.Clear(Color.White); Kisi(g, kanvasWindow.Width, kanvasWindow.Height); }
+                Pasang(kanvasWindow, bmp);
+                status.Text = "Window dibersihkan.";
+            };
+            clip.Click += (s, e) =>
+            {
+                hasil = Clipping.Potong(p0, p1, xwmin, ywmin, xwmax, ywmax);
+                GambarViewport();
+                status.Text = "Hasil clip: " + hasil.Value.Hasil + ". Klik Gambar Viewport untuk melihat.";
+            };
+            gambarViewport.Click += (s, e) => { GambarViewport(); status.Text = "Viewport digambar dari hasil clipping."; };
+            clearViewport.Click += (s, e) =>
+            {
+                Bitmap bmp = new Bitmap(kanvasViewport.Width, kanvasViewport.Height);
+                using (Graphics g = Graphics.FromImage(bmp)) { g.Clear(Color.White); Kisi(g, kanvasViewport.Width, kanvasViewport.Height); }
+                Pasang(kanvasViewport, bmp);
+                status.Text = "Viewport dibersihkan.";
             };
 
-            Label status = new Label
+            kanvasWindow.MouseDown += (s, e) =>
             {
-                Location = new Point(784, 12), Size = new Size(104, 200),
-                ForeColor = Color.DarkBlue
-            };
-            Button terapkan = new Button { Text = "Terapkan window", Location = new Point(784, 220), Size = new Size(104, 30) };
-            Button contoh = new Button { Text = "Contoh awal", Location = new Point(784, 256), Size = new Size(104, 30) };
-            Label petunjuk = new Label
-            {
-                Location = new Point(784, 300), Size = new Size(104, 120),
-                ForeColor = Color.DimGray,
-                Text = "Klik kiri: ujung-1. Klik kanan: ujung-2."
+                Titik w = Balik(e.Location, xwmin, ywmin, xwmax, ywmax, 0, 0, Ukuran, Ukuran);
+                if (e.Button == MouseButtons.Left) { p0 = w; sudahMulai = true; }
+                else if (e.Button == MouseButtons.Right) p1 = w;
+                GambarWindow();
+                status.Text = sudahMulai
+                    ? "Ujung awal (" + p0.X.ToString("0.0") + ", " + p0.Y.ToString("0.0") + ")."
+                    : "";
             };
 
-            form.Controls.Add(kanvas);
-            form.Controls.Add(status);
-            form.Controls.Add(terapkan);
-            form.Controls.Add(contoh);
-            form.Controls.Add(petunjuk);
-
-            Action gambar = () =>
-            {
-                if (kanvas.Width <= 0) return;
-                Bitmap gambarBaru = BuatGambar(kanvas.Width, kanvas.Height,
-                    xwmin, ywmin, xwmax, ywmax, xvmin, yvmin, xvmax, yvmax, p0, p1,
-                    out string teks);
-                Image lama = kanvas.Image;
-                kanvas.Image = gambarBaru;
-                if (lama != null) lama.Dispose();
-                status.Text = teks;
-            };
-
-            terapkan.Click += (s, e) =>
-            {
-                // Window tetap; tombol hanya menggambar ulang (contoh interaksi).
-                gambar();
-            };
-            contoh.Click += (s, e) =>
-            {
-                p0 = new Titik(10, 50);
-                p1 = new Titik(90, 80);
-                gambar();
-            };
-            kanvas.Paint += (s, e) => { };
-            kanvas.MouseClick += (s, e) =>
-            {
-                double xw = xwmin + (e.X - xvmin) * (xwmax - xwmin) / (xvmax - xvmin);
-                double yw = ywmin + (e.Y - yvmin) * (ywmax - ywmin) / (yvmax - yvmin);
-                if (e.Button == MouseButtons.Left) p0 = new Titik(xw, yw);
-                else if (e.Button == MouseButtons.Right) p1 = new Titik(xw, yw);
-                gambar();
-            };
-            form.Shown += (s, e) => gambar();
-            form.FormClosed += (s, e) => { if (kanvas.Image != null) kanvas.Image.Dispose(); };
+            form.Shown += (s, e) => { GambarWindow(); GambarViewport(); };
             return form;
         }
 
-        internal static Bitmap BuatGambar(int lebar, int tinggi,
-            double xwmin, double ywmin, double xwmax, double ywmax,
-            double xvmin, double yvmin, double xvmax, double yvmax,
-            Titik p0, Titik p1, out string keterangan)
+        private static PictureBox Kanvas(Form form, int x, int y)
         {
-            Bitmap gambar = new Bitmap(lebar, tinggi);
-            using (Graphics g = Graphics.FromImage(gambar))
+            PictureBox p = new PictureBox
             {
-                g.Clear(Color.White);
-                using (Pen kisi = new Pen(Color.FromArgb(235, 235, 235)))
-                {
-                    for (int x = 0; x < lebar; x += 40) g.DrawLine(kisi, x, 0, x, tinggi);
-                    for (int y = 0; y < tinggi; y += 40) g.DrawLine(kisi, 0, y, lebar, y);
-                }
+                Location = new Point(x, y), Size = new Size(Ukuran, Ukuran),
+                BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle
+            };
+            form.Controls.Add(p);
+            return p;
+        }
 
-                // Viewport sebagai persegi biru (dipetakan 1:1 ke layar).
-                using (Brush isi = new SolidBrush(Color.FromArgb(40, 0, 120, 255)))
-                    g.FillRectangle(isi, (float)xvmin, (float)yvmin,
-                        (float)(xvmax - xvmin), (float)(yvmax - yvmin));
-                using (Pen tepi = new Pen(Color.RoyalBlue, 2))
-                    g.DrawRectangle(tepi, (float)xvmin, (float)yvmin,
-                        (float)(xvmax - xvmin), (float)(yvmax - yvmin));
+        private static Label Label(Form form, string teks, int x, int y, bool tebal = false)
+        {
+            Label l = new Label
+            {
+                Text = teks, Location = new Point(x, y), AutoSize = true,
+                Font = tebal ? new Font("Segoe UI", 10, FontStyle.Bold) : form.Font
+            };
+            form.Controls.Add(l);
+            return l;
+        }
 
-                // Segmen asli dipetakan ke viewport (windowing), lalu dipotong (clipping).
-                Potongan hasil = Clipping.Potong(p0, p1, xwmin, ywmin, xwmax, ywmax);
-
-                Titik a = Windowing.Petakan(p0, xwmin, ywmin, xwmax, ywmax, xvmin, yvmin, xvmax, yvmax);
-                Titik b = Windowing.Petakan(p1, xwmin, ywmin, xwmax, ywmax, xvmin, yvmin, xvmax, yvmax);
-                using (Pen asli = new Pen(Color.IndianRed, 1))
-                {
-                    asli.DashStyle = System.Drawing.Drawing2D.DashStyle.Dash;
-                    g.DrawLine(asli, (float)a.X, (float)a.Y, (float)b.X, (float)b.Y);
-                }
-
-                if (hasil.Hasil != Hasil.Ditolak)
-                {
-                    Titik ca = Windowing.Petakan(hasil.A, xwmin, ywmin, xwmax, ywmax, xvmin, yvmin, xvmax, yvmax);
-                    Titik cb = Windowing.Petakan(hasil.B, xwmin, ywmin, xwmax, ywmax, xvmin, yvmin, xvmax, yvmax);
-                    using (Pen potong = new Pen(Color.RoyalBlue, 3))
-                        g.DrawLine(potong, (float)ca.X, (float)ca.Y, (float)cb.X, (float)cb.Y);
-                }
-
-                string status = hasil.Hasil == Hasil.Diterima ? "Diterima utuh"
-                              : hasil.Hasil == Hasil.Terpotong ? "Terpotong"
-                              : "Ditolak";
-                keterangan = "Hasil: " + status + "\n\n" +
-                             "Window (" + xwmin + "," + ywmin + ")-(" + xwmax + "," + ywmax + ")\n\n" +
-                             "Viewport (" + xvmin + "," + yvmin + ")-(" + xvmax + "," + yvmax + ")";
+        private static void Kisi(Graphics g, int lebar, int tinggi)
+        {
+            using (Pen kisi = new Pen(Color.FromArgb(235, 235, 235)))
+            {
+                for (int x = 0; x < lebar; x += 20) g.DrawLine(kisi, x, 0, x, tinggi);
+                for (int y = 0; y < tinggi; y += 20) g.DrawLine(kisi, 0, y, lebar, y);
             }
-            return gambar;
+        }
+
+        private static void Pasang(PictureBox p, Bitmap bmp)
+        {
+            Image lama = p.Image;
+            p.Image = bmp;
+            if (lama != null) lama.Dispose();
+        }
+
+        // Pemetaan window -> viewport (modul 3.2).
+        private static Titik Petakan(Titik p, double xwmin, double ywmin, double xwmax, double ywmax,
+            double xvmin, double yvmin, double xvmax, double yvmax)
+        {
+            double xv = xvmin + (p.X - xwmin) * (xvmax - xvmin) / (xwmax - xwmin);
+            double yv = yvmax - (p.Y - ywmin) * (yvmax - yvmin) / (ywmax - ywmin);
+            return new Titik(xv, yv);
+        }
+
+        // Kebalikan Petakan: layar -> koordinat window.
+        private static Titik Balik(Point layar, double xwmin, double ywmin, double xwmax, double ywmax,
+            double xvmin, double yvmin, double xvmax, double yvmax)
+        {
+            double xw = xwmin + (layar.X - xvmin) * (xwmax - xwmin) / (xvmax - xvmin);
+            double yw = ywmin + (yvmax - layar.Y) * (ywmax - ywmin) / (yvmax - yvmin);
+            return new Titik(xw, yw);
         }
     }
 }

@@ -3,8 +3,9 @@
 Nama: Khalitputra Afana
 NPM: 140810240007
 
-Program ini menerapkan pemetaan window ke viewport dan memotong garis yang keluar dari
-window dengan algoritma Cohen-Sutherland.
+Program ini menerapkan pemetaan window ke viewport dan memotong garis dengan algoritma
+Cohen-Sutherland. Garis digambar langsung pada kanvas window, lalu hasil clipping ditampilkan
+pada kanvas viewport.
 
 ## Menjalankan
 
