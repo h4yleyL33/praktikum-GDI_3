@@ -1,0 +1,1 @@
+LULUS: 1067 kasus clipping Cohen-Sutherland, multi-line, normalisasi kotak, dan 5 screenshot GUI.
