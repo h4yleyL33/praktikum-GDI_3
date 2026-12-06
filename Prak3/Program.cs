@@ -39,8 +39,8 @@ namespace Prak3
         {
             var form = new Form
             {
-                Text = "Windowing dan Clipping — Praktikum 3",
-                ClientSize = new Size(920, 688),
+                Text = "Windowing dan Clipping",
+                ClientSize = new Size(912, 582),
                 Font = new Font("Segoe UI", 9F),
                 BackColor = Color.FromArgb(245, 247, 250),
                 ForeColor = Color.FromArgb(30, 41, 59),
@@ -50,41 +50,35 @@ namespace Prak3
                 StartPosition = FormStartPosition.CenterScreen
             };
 
-            Label judul = LabelBaru(form, "WINDOWING DAN CLIPPING", 20, 10, 880, 28, true, 15F);
-            judul.ForeColor = Color.FromArgb(15, 23, 42);
-            LabelBaru(form, "Praktikum 3  ·  Cohen–Sutherland Multi-Line & Auto-Clipping Real-Time (Seret langsung pada Window & Viewport)",
-                20, 38, 880, 20, false, 8.5F, Color.FromArgb(100, 116, 139));
-
-            PictureBox panelWindow = BuatKanvas(form, "Window", "PanelWindow", 20);
-            PictureBox panelViewport = BuatKanvas(form, "Viewport", "PanelViewport", 470);
+            PictureBox panelWindow = BuatKanvas(form, "Window", "PanelWindow", 16);
+            PictureBox panelViewport = BuatKanvas(form, "Viewport", "PanelViewport", 466);
             panelWindow.Cursor = Cursors.Cross;
             panelViewport.Cursor = Cursors.Cross;
 
-            Label koordWindow = LabelBaru(form, "Koordinat Window : x = 0.00 ; y = 0.00", 20, 486, 430, 20, true, 8.5F, Color.FromArgb(51, 65, 85));
+            Label koordWindow = LabelBaru(form, "Koordinat Window : x = 0.00 ; y = 0.00", 16, 438, 430, 20, true, 8.5F, Color.FromArgb(51, 65, 85));
             koordWindow.Name = "KoordinatWindow";
-            Label koordViewport = LabelBaru(form, "Koordinat Viewport : x = 0.00 ; y = 0.00", 470, 486, 430, 20, true, 8.5F, Color.FromArgb(51, 65, 85));
+            Label koordViewport = LabelBaru(form, "Koordinat Viewport : x = 0.00 ; y = 0.00", 466, 438, 430, 20, true, 8.5F, Color.FromArgb(51, 65, 85));
             koordViewport.Name = "KoordinatViewport";
 
             var kendaliWindow = new GroupBox
             {
                 Text = "Kendali Window",
-                Location = new Point(20, 512),
-                Size = new Size(430, 162),
+                Location = new Point(16, 464),
+                Size = new Size(430, 104),
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold)
             };
             var kendaliViewport = new GroupBox
             {
                 Text = "Kendali Viewport",
-                Location = new Point(470, 512),
-                Size = new Size(430, 162),
+                Location = new Point(466, 464),
+                Size = new Size(430, 104),
                 BackColor = Color.White,
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold)
             };
             form.Controls.Add(kendaliWindow);
             form.Controls.Add(kendaliViewport);
 
-            // State domain lokal form.
             var daftarGaris = new List<Garis>
             {
                 new Garis(new PointF(20, 350), new PointF(380, 40)),
@@ -102,15 +96,13 @@ namespace Prak3
             bool seretViewport = false;
             PictureBox panelSeret = null;
             PointF awalSeret = PointF.Empty;
-            RectangleF windowSebelumSeret = window;
-            RectangleF viewportSebelumSeret = viewport;
+            RectangleF windowSebelum = window;
+            RectangleF viewportSebelum = viewport;
             bool windowTampilSebelum = true;
             bool viewportTampilSebelum = true;
 
             Button btnGaris = null;
             Button btnWindow = null;
-            Label infoWindow = null;
-            Label infoViewport = null;
             CheckBox chkPersegi = null;
 
             Action perbaruiMode = delegate
@@ -136,10 +128,6 @@ namespace Prak3
                     ? Clipping.PotongSemua(window, viewportValid ? viewport : RectangleF.Empty, semuaGaris)
                     : new List<HasilClipGaris>();
 
-                int diterima = 0;
-                for (int i = 0; i < hasilClip.Count; i++)
-                    if (hasilClip[i].Diterima) diterima++;
-
                 Image lamaW = panelWindow.Image;
                 panelWindow.Image = RenderWindow(window, windowValid, semuaGaris, hasilClip);
                 if (lamaW != null) lamaW.Dispose();
@@ -147,44 +135,19 @@ namespace Prak3
                 Image lamaV = panelViewport.Image;
                 panelViewport.Image = RenderViewport(viewport, viewportValid, windowValid, hasilClip);
                 if (lamaV != null) lamaV.Dispose();
-
-                string teksWindow = windowValid
-                    ? string.Format(CultureInfo.InvariantCulture, "Window: ({0:0}, {1:0})–({2:0}, {3:0})  ·  {4} garis",
-                        window.Left, window.Top, window.Right, window.Bottom, semuaGaris.Count)
-                    : string.Format("Window belum digambar  ·  {0} garis", semuaGaris.Count);
-                infoWindow.Text = "Auto-Clip: Aktif (Real-Time)\n" + teksWindow;
-
-                if (!viewportValid)
-                {
-                    infoViewport.Text = "Viewport belum digambar.\nSeret langsung di kanvas Viewport untuk menggambar.";
-                }
-                else if (!windowValid)
-                {
-                    infoViewport.Text = string.Format(CultureInfo.InvariantCulture,
-                        "Viewport: ({0:0}, {1:0})–({2:0}, {3:0})\nGambar Window untuk memulai auto-clipping.",
-                        viewport.Left, viewport.Top, viewport.Right, viewport.Bottom);
-                }
-                else
-                {
-                    string bentuk = Math.Abs(viewport.Width - viewport.Height) < 1f ? "Persegi" : "Persegi Panjang";
-                    infoViewport.Text = string.Format(CultureInfo.InvariantCulture,
-                        "Tampil di Viewport: {0} / {1} garis ({2} di luar window)\nViewport ({3}): ({4:0}, {5:0})–({6:0}, {7:0})",
-                        diterima, semuaGaris.Count, semuaGaris.Count - diterima,
-                        bentuk, viewport.Left, viewport.Top, viewport.Right, viewport.Bottom);
-                }
             };
 
-            btnGaris = BuatTombol(kendaliWindow, "TombolGaris", "Gambar Garis", 14, 24, 196, 32, delegate
+            btnGaris = BuatTombol(kendaliWindow, "TombolGaris", "Gambar Garis", 14, 22, 196, 32, delegate
             {
                 modeWindow = false;
                 perbaruiMode();
             });
-            btnWindow = BuatTombol(kendaliWindow, "TombolWindow", "Gambar Window", 220, 24, 196, 32, delegate
+            btnWindow = BuatTombol(kendaliWindow, "TombolWindow", "Gambar Window", 220, 22, 196, 32, delegate
             {
                 modeWindow = true;
                 perbaruiMode();
             });
-            BuatTombol(kendaliWindow, "TombolUndo", "Undo Garis", 14, 62, 196, 30, delegate
+            BuatTombol(kendaliWindow, "TombolUndo", "Undo", 14, 60, 196, 30, delegate
             {
                 if (daftarGaris.Count > 0)
                 {
@@ -192,16 +155,15 @@ namespace Prak3
                     gambarUlang();
                 }
             });
-            BuatTombol(kendaliWindow, "TombolClearWindow", "Clear Window", 220, 62, 196, 30, delegate
+            BuatTombol(kendaliWindow, "TombolClearWindow", "Clear Window", 220, 60, 196, 30, delegate
             {
                 daftarGaris.Clear();
                 garisPratinjau = null;
                 windowTampil = false;
                 gambarUlang();
             });
-            infoWindow = LabelBaru(kendaliWindow, "", 14, 102, 402, 48, false, 8.2F, Color.FromArgb(15, 118, 110));
 
-            BuatTombol(kendaliViewport, "TombolViewport", "Gambar Viewport", 14, 24, 196, 32, delegate
+            BuatTombol(kendaliViewport, "TombolViewport", "Gambar Viewport", 14, 22, 196, 32, delegate
             {
                 if (!viewportTampil || viewport.Width <= 0 || viewport.Height <= 0)
                 {
@@ -211,7 +173,7 @@ namespace Prak3
                 }
                 panelViewport.Focus();
             });
-            BuatTombol(kendaliViewport, "TombolClearViewport", "Clear Viewport", 220, 24, 196, 32, delegate
+            BuatTombol(kendaliViewport, "TombolClearViewport", "Clear Viewport", 220, 22, 196, 32, delegate
             {
                 viewportTampil = false;
                 gambarUlang();
@@ -220,16 +182,13 @@ namespace Prak3
             chkPersegi = new CheckBox
             {
                 Name = "CekPersegi",
-                Text = "Kunci Persegi (1:1) saat seret Viewport",
-                Location = new Point(16, 66),
-                Size = new Size(396, 22),
+                Text = "Persegi (1:1)",
+                Location = new Point(16, 64),
+                Size = new Size(160, 22),
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(51, 65, 85)
             };
             kendaliViewport.Controls.Add(chkPersegi);
-
-            infoViewport = LabelBaru(kendaliViewport, "", 14, 96, 402, 54, false, 8.2F, Color.FromArgb(30, 64, 175));
-            infoViewport.Name = "RingkasanClip";
 
             Action<Point> perbaruiSeret = delegate (Point lokasi)
             {
@@ -256,8 +215,8 @@ namespace Prak3
                 if (e.Button != MouseButtons.Left) return;
                 panelSeret = (PictureBox)pengirim;
                 seretViewport = panelSeret == panelViewport;
-                windowSebelumSeret = window;
-                viewportSebelumSeret = viewport;
+                windowSebelum = window;
+                viewportSebelum = viewport;
                 windowTampilSebelum = windowTampil;
                 viewportTampilSebelum = viewportTampil;
                 awalSeret = DariLayar(e.Location);
@@ -289,7 +248,7 @@ namespace Prak3
                 {
                     if (viewport.Width < 1f || viewport.Height < 1f)
                     {
-                        viewport = viewportSebelumSeret;
+                        viewport = viewportSebelum;
                         viewportTampil = viewportTampilSebelum;
                     }
                 }
@@ -297,7 +256,7 @@ namespace Prak3
                 {
                     if (window.Width < 1f || window.Height < 1f)
                     {
-                        window = windowSebelumSeret;
+                        window = windowSebelum;
                         windowTampil = windowTampilSebelum;
                     }
                 }
@@ -315,8 +274,8 @@ namespace Prak3
                 {
                     sedangSeret = false;
                     garisPratinjau = null;
-                    window = windowSebelumSeret;
-                    viewport = viewportSebelumSeret;
+                    window = windowSebelum;
+                    viewport = viewportSebelum;
                     windowTampil = windowTampilSebelum;
                     viewportTampil = viewportTampilSebelum;
                     gambarUlang();
@@ -363,12 +322,11 @@ namespace Prak3
 
         private static PictureBox BuatKanvas(Form form, string judul, string nama, int x)
         {
-            LabelBaru(form, judul, x, 60, 430, 20, true, 10F, Color.FromArgb(15, 23, 42));
+            LabelBaru(form, judul, x, 12, 430, 20, true, 10F, Color.FromArgb(15, 23, 42));
             var panel = new PictureBox
             {
                 Name = nama,
-                AccessibleName = judul,
-                Location = new Point(x, 82),
+                Location = new Point(x, 34),
                 Size = new Size(LebarBitmap + 2, TinggiBitmap + 2),
                 BorderStyle = BorderStyle.FixedSingle,
                 BackColor = Color.White

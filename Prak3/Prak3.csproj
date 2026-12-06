@@ -44,6 +44,12 @@
     <None Include="App.config" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="SalinSourceKeOutput" AfterTargets="Build">
+    <ItemGroup>
+      <FileSource Include="Clipping.cs;Program.cs" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FileSource)" DestinationFolder="$(OutputPath)Source" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
 
 

@@ -51,23 +51,23 @@ namespace Prak3
             return Math.Max(min, Math.Min(max, nilai));
         }
 
-        private static void PeriksaBatas(RectangleF batas)
+        private static void CekBatas(RectangleF batas)
         {
             if (batas.Width <= 0 || batas.Height <= 0 || !Terhingga(batas.Left)
                 || !Terhingga(batas.Top) || !Terhingga(batas.Right) || !Terhingga(batas.Bottom))
-                throw new ArgumentException("Batas area harus terhingga dan memiliki luas positif.");
+                throw new ArgumentException("Batas area tidak valid.");
         }
 
-        private static void PeriksaTitik(PointF titik)
+        private static void CekTitik(PointF titik)
         {
             if (!Terhingga(titik.X) || !Terhingga(titik.Y))
-                throw new ArgumentException("Koordinat titik harus terhingga.");
+                throw new ArgumentException("Titik tidak valid.");
         }
 
         internal static RectangleF NormalisasiKotak(PointF awal, PointF akhir, float batasKanvas, bool paksaPersegi)
         {
             if (batasKanvas <= 0 || !Terhingga(batasKanvas))
-                throw new ArgumentOutOfRangeException("batasKanvas", "Batas kanvas harus positif.");
+                throw new ArgumentOutOfRangeException("batasKanvas");
 
             float x1 = Clamp(awal.X, 0f, batasKanvas);
             float y1 = Clamp(awal.Y, 0f, batasKanvas);
@@ -96,25 +96,25 @@ namespace Prak3
 
         internal static bool CohenSutherland(RectangleF window, ref PointF awal, ref PointF akhir)
         {
-            PeriksaBatas(window);
-            PeriksaTitik(awal);
-            PeriksaTitik(akhir);
+            CekBatas(window);
+            CekTitik(awal);
+            CekTitik(akhir);
             double x1 = awal.X, y1 = awal.Y, x2 = akhir.X, y2 = akhir.Y;
 
             while (true)
             {
-                int kode1 = Kode(x1, y1, window);
-                int kode2 = Kode(x2, y2, window);
-                if ((kode1 | kode2) == 0)
+                int k1 = Kode(x1, y1, window);
+                int k2 = Kode(x2, y2, window);
+                if ((k1 | k2) == 0)
                 {
                     awal = new PointF((float)x1, (float)y1);
                     akhir = new PointF((float)x2, (float)y2);
                     return true;
                 }
-                if ((kode1 & kode2) != 0)
+                if ((k1 & k2) != 0)
                     return false;
 
-                int luar = kode1 != 0 ? kode1 : kode2;
+                int luar = k1 != 0 ? k1 : k2;
                 double x, y;
                 if ((luar & Atas) != 0)
                 {
@@ -137,7 +137,7 @@ namespace Prak3
                     y = y1 + (y2 - y1) * (x - x1) / (x2 - x1);
                 }
 
-                if (luar == kode1)
+                if (luar == k1)
                 {
                     x1 = x;
                     y1 = y;
@@ -152,9 +152,9 @@ namespace Prak3
 
         internal static PointF KeViewport(PointF titik, RectangleF window, RectangleF viewport)
         {
-            PeriksaTitik(titik);
-            PeriksaBatas(window);
-            PeriksaBatas(viewport);
+            CekTitik(titik);
+            CekBatas(window);
+            CekBatas(viewport);
             double x = viewport.Left + (titik.X - window.Left) * (double)viewport.Width / window.Width;
             double y = viewport.Top + (titik.Y - window.Top) * (double)viewport.Height / window.Height;
             return new PointF((float)x, (float)y);
@@ -162,7 +162,7 @@ namespace Prak3
 
         internal static List<HasilClipGaris> PotongSemua(RectangleF window, RectangleF viewport, IReadOnlyList<Garis> daftarGaris)
         {
-            PeriksaBatas(window);
+            CekBatas(window);
             bool viewportValid = viewport.Width > 0 && viewport.Height > 0
                 && Terhingga(viewport.Left) && Terhingga(viewport.Top)
                 && Terhingga(viewport.Right) && Terhingga(viewport.Bottom);

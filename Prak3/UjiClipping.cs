@@ -34,6 +34,17 @@ namespace Prak3
             }
         }
 
+        private static bool GambarBerbeda(Image a, Image b)
+        {
+            var ba = (Bitmap)a;
+            var bb = (Bitmap)b;
+            for (int x = 40; x < 400; x += 2)
+                for (int y = 24; y < 384; y += 2)
+                    if (ba.GetPixel(x, y).ToArgb() != bb.GetPixel(x, y).ToArgb())
+                        return true;
+            return false;
+        }
+
         private static void Kasus(PointF a, PointF b, RectangleF batas)
         {
             PointF asliA = a, asliB = b;
@@ -43,13 +54,11 @@ namespace Prak3
             double[] q = { a.X - batas.Left, batas.Right - a.X, a.Y - batas.Top, batas.Bottom - a.Y };
             bool acuan = true;
 
-            // Liang–Barsky digunakan sebagai pembanding independen.
             for (int i = 0; i < 4; i++)
             {
                 if (p[i] == 0)
                 {
-                    if (q[i] < 0)
-                        acuan = false;
+                    if (q[i] < 0) acuan = false;
                 }
                 else if (p[i] < 0)
                 {
@@ -62,16 +71,16 @@ namespace Prak3
             }
             acuan = acuan && masuk <= keluar;
             bool diterima = Clipping.CohenSutherland(batas, ref a, ref b);
-            Pastikan(diterima == acuan, "Keputusan clipping berbeda dari acuan.");
+            Pastikan(diterima == acuan, "Keputusan clipping tidak cocok.");
             if (diterima)
             {
                 PointF hasilA = new PointF((float)(asliA.X + masuk * dx), (float)(asliA.Y + masuk * dy));
                 PointF hasilB = new PointF((float)(asliA.X + keluar * dx), (float)(asliA.Y + keluar * dy));
-                Pastikan(Dekat(a, hasilA) && Dekat(b, hasilB), "Titik potong tidak sesuai.");
+                Pastikan(Dekat(a, hasilA) && Dekat(b, hasilB), "Titik potong tidak cocok.");
             }
             else
             {
-                Pastikan(Dekat(a, asliA) && Dekat(b, asliB), "Garis yang ditolak berubah.");
+                Pastikan(Dekat(a, asliA) && Dekat(b, asliB), "Garis ditolak berubah.");
             }
             jumlah++;
         }
@@ -116,31 +125,29 @@ namespace Prak3
                 jumlah++;
             }
 
-            // Uji multi-line batch clipping (PotongSemua).
             var daftar = new List<Garis>
             {
-                new Garis(new PointF(150, 120), new PointF(350, 280)), // seluruhnya di dalam
-                new Garis(new PointF(0, 200), new PointF(500, 200)),   // memotong kiri-kanan
-                new Garis(new PointF(10, 10), new PointF(90, 50))      // seluruhnya di luar
+                new Garis(new PointF(150, 120), new PointF(350, 280)),
+                new Garis(new PointF(0, 200), new PointF(500, 200)),
+                new Garis(new PointF(10, 10), new PointF(90, 50))
             };
             List<HasilClipGaris> hasil = Clipping.PotongSemua(batas, viewport, daftar);
-            Pastikan(hasil.Count == 3, "Jumlah hasil multi-line harus sama dengan jumlah input.");
-            Pastikan(hasil[0].Diterima && hasil[1].Diterima && !hasil[2].Diterima, "Status diterima/ditolak multi-line salah.");
+            Pastikan(hasil.Count == 3, "Jumlah hasil multi-line salah.");
+            Pastikan(hasil[0].Diterima && hasil[1].Diterima && !hasil[2].Diterima, "Status multi-line salah.");
             Pastikan(Dekat(hasil[1].Potongan.Awal, new PointF(100, 200)) && Dekat(hasil[1].Potongan.Akhir, new PointF(400, 200)),
                 "Titik potong multi-line salah.");
             Pastikan(Dekat(hasil[1].DiViewport.Awal, new PointF(80, 180)) && Dekat(hasil[1].DiViewport.Akhir, new PointF(420, 180)),
                 "Pemetaan viewport multi-line salah.");
             jumlah += 4;
 
-            // Uji normalisasi kotak (persegi 1:1 dan persegi panjang ter-clamp).
             RectangleF rect = Clipping.NormalisasiKotak(new PointF(350, 300), new PointF(50, 100), 400, false);
-            Pastikan(rect.Left == 50 && rect.Top == 100 && rect.Right == 350 && rect.Bottom == 300, "Normalisasi persegi panjang arah terbalik.");
+            Pastikan(rect.Left == 50 && rect.Top == 100 && rect.Right == 350 && rect.Bottom == 300, "Normalisasi kotak gagal.");
             RectangleF persegi = Clipping.NormalisasiKotak(new PointF(100, 100), new PointF(300, 200), 400, true);
             Pastikan(Math.Abs(persegi.Width - persegi.Height) < 0.001f && persegi.Right <= 400 && persegi.Bottom <= 400,
-                "Normalisasi persegi 1:1 harus sama sisi dan di dalam batas.");
+                "Normalisasi persegi 1:1 gagal.");
             RectangleF terjepit = Clipping.NormalisasiKotak(new PointF(-50, -30), new PointF(500, 600), 400, false);
             Pastikan(terjepit.Left == 0 && terjepit.Top == 0 && terjepit.Right == 400 && terjepit.Bottom == 400,
-                "Normalisasi kotak harus clamp ke batas kanvas.");
+                "Clamp batas kotak gagal.");
             jumlah += 3;
 
             RectangleF[] salah = { new RectangleF(0, 0, 0, 10), new RectangleF(0, 0, 10, 0),
@@ -201,12 +208,11 @@ namespace Prak3
                     Pastikan(c.Left >= 0 && c.Top >= 0
                         && c.Right <= c.Parent.ClientSize.Width + 1
                         && c.Bottom <= c.Parent.ClientSize.Height + 1,
-                        "Kontrol keluar batas induk: " + c.Name + " (" + c.Text + ")");
+                        "Kontrol keluar batas induk: " + c.Name);
                 }
 
                 PictureBox panelWindow = SemuaKontrol(form).OfType<PictureBox>().Single(p => p.Name == "PanelWindow");
                 PictureBox panelViewport = SemuaKontrol(form).OfType<PictureBox>().Single(p => p.Name == "PanelViewport");
-                Label ringkasan = SemuaKontrol(form).OfType<Label>().Single(l => l.Name == "RingkasanClip");
                 Label koordWindow = SemuaKontrol(form).OfType<Label>().Single(l => l.Name == "KoordinatWindow");
                 Label koordViewport = SemuaKontrol(form).OfType<Label>().Single(l => l.Name == "KoordinatViewport");
                 Button btnGaris = SemuaKontrol(form).OfType<Button>().Single(b => b.Name == "TombolGaris");
@@ -216,52 +222,53 @@ namespace Prak3
                 Button btnClearViewport = SemuaKontrol(form).OfType<Button>().Single(b => b.Name == "TombolClearViewport");
                 CheckBox chkPersegi = SemuaKontrol(form).OfType<CheckBox>().Single(c => c.Name == "CekPersegi");
 
-                // Pastikan auto-clip langsung aktif saat form dibuka (tanpa tombol Clip manual).
                 Pastikan(!SemuaKontrol(form).OfType<Button>().Any(b => b.Text.Equals("Clip", StringComparison.OrdinalIgnoreCase)),
-                    "Tidak boleh ada tombol Clip manual — clipping harus otomatis real-time.");
-                Pastikan(ringkasan.Text.Contains("Tampil di Viewport:"), "Auto-clip awal wajib aktif.");
+                    "Tidak boleh ada tombol Clip manual.");
                 SimpanForm(form, Path.Combine(folder, "01-tampilan-awal-auto-clip.png"));
 
-                // Bersihkan lalu gambar beberapa garis (multi-line) langsung di frame Window.
                 btnClearWindow.PerformClick();
                 btnWindow.PerformClick();
-                Seret(panelWindow, 112, 87, 328, 303); // Window kotak di tengah
+                Seret(panelWindow, 112, 87, 328, 303);
 
                 btnGaris.PerformClick();
-                Seret(panelWindow, 55, 330, 380, 60);  // Garis 1: diagonal memotong window
-                Seret(panelWindow, 60, 195, 385, 195); // Garis 2: horizontal memotong window
-                Seret(panelWindow, 150, 130, 290, 260);// Garis 3: sepenuhnya di dalam window
-                Seret(panelWindow, 55, 45, 370, 45);   // Garis 4: sepenuhnya di luar window (harus ditolak otomatis)
+                using (var sebelumGaris = (Bitmap)panelViewport.Image.Clone())
+                {
+                    Seret(panelWindow, 55, 330, 380, 60);
+                    Seret(panelWindow, 60, 195, 385, 195);
+                    Seret(panelWindow, 150, 130, 290, 260);
+                    Seret(panelWindow, 55, 45, 370, 45);
+                    Pastikan(GambarBerbeda(sebelumGaris, panelViewport.Image), "Auto-clip harus langsung memperbarui Viewport.");
+                }
 
                 PanggilMouse(panelWindow, "OnMouseMove", 220, 195, MouseButtons.None);
-                Pastikan(koordWindow.Text.Contains("Koordinat Window"), "Label koordinat Window harus diperbarui.");
-                Pastikan(ringkasan.Text.Contains("3 / 4 garis"), "Multi-line auto-clip harus menerima 3 dari 4 garis: " + ringkasan.Text);
+                Pastikan(koordWindow.Text.Contains("200.00"), "Koordinat Window tidak berubah.");
                 SimpanForm(form, Path.Combine(folder, "02-multi-line-auto-clip.png"));
 
-                // Gambar ulang Viewport berbentuk persegi panjang langsung di frame Viewport -> langsung re-map otomatis!
-                Seret(panelViewport, 76, 105, 364, 285);
+                using (var sebelumVp = (Bitmap)panelViewport.Image.Clone())
+                {
+                    Seret(panelViewport, 76, 105, 364, 285);
+                    Pastikan(GambarBerbeda(sebelumVp, panelViewport.Image), "Viewport persegi panjang harus langsung ter-render.");
+                }
                 PanggilMouse(panelViewport, "OnMouseMove", 200, 180, MouseButtons.None);
-                Pastikan(koordViewport.Text.Contains("Koordinat Viewport"), "Label koordinat Viewport harus diperbarui.");
-                Pastikan(ringkasan.Text.Contains("3 / 4 garis"), "Viewport baru wajib langsung memetakan ulang 3 garis.");
+                Pastikan(koordViewport.Text.Contains("178.00"), "Koordinat Viewport tidak berubah.");
                 SimpanForm(form, Path.Combine(folder, "03-viewport-persegi-panjang.png"));
 
-                // Aktifkan kunci persegi (1:1) lalu gambar Viewport persegi langsung di frame Viewport.
                 chkPersegi.Checked = true;
                 Seret(panelViewport, 94, 78, 355, 220);
                 SimpanForm(form, Path.Combine(folder, "04-viewport-persegi-1-1.png"));
 
-                // Ubah ukuran Window langsung -> hasil clipping & Viewport otomatis berubah real-time!
                 btnWindow.PerformClick();
-                Seret(panelWindow, 148, 123, 292, 267);
+                using (var sebelumWin = (Bitmap)panelViewport.Image.Clone())
+                {
+                    Seret(panelWindow, 148, 123, 292, 267);
+                    Pastikan(GambarBerbeda(sebelumWin, panelViewport.Image), "Ubah Window harus memicu auto-reclip.");
+                }
                 SimpanForm(form, Path.Combine(folder, "05-ubah-window-auto-reclip.png"));
 
-                // Uji Undo dan Clear Viewport tidak crash.
                 btnUndo.PerformClick();
-                Pastikan(ringkasan.Text.Contains("/ 3 garis"), "Undo garis harus mengurangi jumlah garis menjadi 3.");
                 btnClearViewport.PerformClick();
-                Pastikan(ringkasan.Text.Contains("Viewport belum digambar"), "Clear viewport harus menampilkan status bersih.");
 
-                jumlah += 14;
+                jumlah += 12;
                 form.Close();
             }
         }
@@ -280,7 +287,7 @@ namespace Prak3
                 {
                     UjiGeometri();
                     UjiGuiDanDokumentasi(folder);
-                    Console.WriteLine("LULUS: " + jumlah + " kasus clipping Cohen-Sutherland, multi-line, normalisasi kotak, dan 5 screenshot GUI.");
+                    Console.WriteLine("LULUS: " + jumlah + " kasus clipping, multi-line, normalisasi kotak, dan 5 screenshot GUI.");
                     return 0;
                 }
                 catch (Exception e)
